@@ -3,7 +3,7 @@ const CLIENT_ID = "122990366362-7f0bebnmgf0aeehmva4vg59rh5atugji.apps.googleuser
 const SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets";
 const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
-const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina"];
+const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina"];
 const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
 const NOMI = {youtube:"YouTube", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
@@ -43,7 +43,7 @@ async function api(url, opz = {}) {
 
 // ---------- Foglio ----------
 async function caricaRighe() {
-  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:P`);
+  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:Q`);
   righe = (d.values || []).map((v, i) => { const o = {_riga: i + 2}; COLONNE.forEach((c, j) => o[c] = v[j] || ""); return o; }).filter(r => r.id);
 }
 async function salva(r, campi) {
@@ -94,6 +94,8 @@ function proposte(r) {
 }
 function bloccoCopertina(fid, lista) {
   const r = lista[0], p = proposte(r), scelta = r.copertina || "";
+  if (scelta === "rigenera") return `<div class="post copertine" data-file="${esc(fid)}"><div class="riga"><b>Copertina</b></div>
+    <div class="quando">🔄 La sto rifacendo con le tue note: sarà pronta entro un'ora (ti arriva qui).</div></div>`;
   const propria = scelta.startsWith("file:");
   const dove = lista.map(x => `${NOMI[x.piattaforma]}: ${AUTO_COPERTINA[x.piattaforma] || "da cambiare a mano (scaricala)"}`).join(" · ");
   return `<div class="post copertine" data-file="${esc(fid)}">
@@ -103,6 +105,10 @@ function bloccoCopertina(fid, lista) {
       ${propria && !scelta.includes("|") ? `<div class="propria scelta">📷<br>La tua immagine</div>` : ""}</div>
     <div class="quando" style="margin-top:6px">${esc(dove)}</div>
     <div class="azioni"><button class="btn grigio" data-scarica="${esc(fid)}">⬇️ Scarica</button><button class="btn grigio" data-propria="${esc(fid)}">📷 Usa una mia</button></div>
+    <details class="rifai"><summary>Non ti piace? Fai rifare la copertina all'AI</summary>
+      <textarea class="nota-cop" rows="3" placeholder="Es.: scegli un momento dove tengo il robot in mano, titolo più corto, scrivi UNBOXING...">${esc(r.nota_copertina)}</textarea>
+      <div class="azioni"><button class="btn grigio" data-rifai="${esc(fid)}">🔄 Rifalla</button></div>
+    </details>
   </div>`;
 }
 
@@ -167,6 +173,13 @@ document.addEventListener("click", async e => {
   if (b.dataset.salvacop) {
     b.disabled = true;
     try { await preparaCopertina(b.dataset.salvacop); avviso("✅ Copertina salvata: Instagram userà questa"); mostraTutto(); }
+    catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
+    return;
+  }
+  if (b.dataset.rifai) {
+    const nota = b.closest(".copertine").querySelector(".nota-cop").value.trim();
+    b.disabled = true;
+    try { for (const r of righe.filter(x => x.file_id === b.dataset.rifai)) await salva(r, {copertina: "rigenera", nota_copertina: nota}); avviso("🔄 Copertina in rigenerazione: pronta entro un'ora"); mostraTutto(); }
     catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
     return;
   }
@@ -276,7 +289,7 @@ async function caricaSuDrive(fid, blob, estensione) {
 // Prima dell'approvazione: crea la copertina col titolo e la salva in Drive (Instagram la usa; TikTok usa il fotogramma)
 async function preparaCopertina(fid) {
   const r = righe.find(x => x.file_id === fid);
-  if (!r || !proposte(r).length) return;
+  if (!r || !proposte(r).length || r.copertina === "rigenera") return;
   await salvaTitoloCop(fid);
   if ((r.copertina || "").startsWith("file:") && !r.copertina.includes("|")) return; // immagine caricata da te
   avviso("Preparo la copertina...", 20000);

@@ -53,3 +53,4 @@ nav b:empty{display:none}
 .cop span{position:absolute;top:9%;left:4%;right:4%;text-align:center;font:400 15px/1.05 Anton,Impact,"Arial Black",sans-serif;text-transform:uppercase;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 2px 4px #000}
 .cop.scelta,.propria.scelta{border-color:var(--verde)}
 .propria{display:flex;align-items:center;justify-content:center;text-align:center;background:#2a2a36;font-size:13px}
+.rifai{margin-top:10px}.rifai summary{color:#8fb3ff;cursor:pointer;font-size:14px;margin-bottom:8px}
