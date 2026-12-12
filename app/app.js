@@ -56,6 +56,25 @@ async function salva(r, campi) {
   Object.assign(r, campi);
 }
 
+// ---------- Orari ----------
+const pad = n => String(n).padStart(2, "0");
+function isoLocale(d) { // 2026-12-12T12:00:00+01:00
+  const o = -d.getTimezoneOffset(), s = o >= 0 ? "+" : "-";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${s}${pad(Math.floor(Math.abs(o) / 60))}:${pad(Math.abs(o) % 60)}`;
+}
+const perInput = s => { if (!s) return ""; const d = new Date(s); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const daInput = v => isoLocale(new Date(v));
+
+// Avvia subito la pubblicazione su GitHub (serve la chiave GitHub salvata nelle impostazioni)
+async function avviaOra() {
+  const gh = localStorage.getItem("akira_github");
+  if (!gh) return false;
+  const r = await fetch("https://api.github.com/repos/akiragaming85-spec/pubblicazione-social/actions/workflows/pubblica.yml/dispatches", {
+    method: "POST", headers: {Authorization: "Bearer " + gh, Accept: "application/vnd.github+json"},
+    body: JSON.stringify({ref: "main", inputs: {comando: "pubblica"}})});
+  return r.status === 204;
+}
+
 // ---------- Visualizzazione ----------
 const quando = s => { if (!s) return ""; const d = new Date(s); return d.toLocaleString("it-IT", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); };
 const giorno = s => new Date(s).toLocaleDateString("it-IT", {weekday: "long", day: "numeric", month: "long"});
@@ -81,10 +100,10 @@ function mostraApprova() {
       ${bloccoCopertina(fid, v.righe)}
       ${v.righe.map(r => `
         <div class="post" data-id="${esc(r.id)}">
-          <div class="riga">${badge(r.piattaforma)}<span class="quando">${quando(r.programmato_per)}</span></div>
+          <div class="riga">${badge(r.piattaforma)}<label class="quando">Esce il <input type="datetime-local" class="orario" value="${perInput(r.programmato_per)}"></label></div>
           ${r.piattaforma === "youtube" ? `<input type="text" class="titolo" value="${esc(r.titolo)}" placeholder="Titolo">` : ""}
           <textarea class="testo" rows="5">${esc(r.testo)}</textarea>
-          <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button><button class="btn verde" data-approva>Approva</button></div>
+          <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button><button class="btn rosso" data-subito>⚡ Pubblica subito</button><button class="btn verde" data-approva>📅 Programma</button></div>
         </div>`).join("")}
     </div>`).join("");
 }
@@ -124,7 +143,8 @@ function mostraCoda() {
     if (g !== ultimo) { html += `<div class="giorno">${g}</div>`; ultimo = g; }
     html += `<div class="video"><div class="post"><div class="riga">${badge(r.piattaforma)}<span class="quando">${new Date(r.programmato_per).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}</span>${statoTag(r.stato)}</div>
       <div>${esc(pulisciNome(r.nome_file))}</div>
-      ${r.stato === "in_coda" ? `<div class="azioni"><button class="btn grigio" data-indietro="${esc(r.id)}">Rimetti da approvare</button></div>` : ""}</div></div>`;
+      ${r.stato === "in_coda" ? `<div class="riga" style="margin-top:8px"><input type="datetime-local" class="orario" value="${perInput(r.programmato_per)}"></div>
+      <div class="azioni" data-id="${esc(r.id)}"><button class="btn grigio" data-indietro="${esc(r.id)}">Rimetti da approvare</button><button class="btn grigio" data-sposta="${esc(r.id)}">Salva orario</button><button class="btn rosso" data-ora="${esc(r.id)}">⚡ Subito</button></div>` : ""}</div></div>`;
   });
   el.innerHTML = html;
 }
@@ -192,12 +212,15 @@ document.addEventListener("click", async e => {
   }
   const post = b.closest(".post");
   try {
-    if (b.hasAttribute("data-approva") || b.hasAttribute("data-scarta")) {
+    if (b.hasAttribute("data-approva") || b.hasAttribute("data-scarta") || b.hasAttribute("data-subito")) {
       b.disabled = true; const r = trova(post.dataset.id);
+      const subito = b.hasAttribute("data-subito");
+      if (subito) { await pubblicaSubito(r, post); return; }
       if (b.hasAttribute("data-approva") && r.piattaforma === "instagram") {
         try { await preparaCopertina(r.file_id); } catch (err) { avviso("Copertina col titolo non creata, uso il fotogramma: " + err.message, 5000); }
       }
       const campi = {stato: b.hasAttribute("data-approva") ? "in_coda" : "scartato", testo: post.querySelector(".testo").value};
+      const o = post.querySelector(".orario"); if (o && o.value && b.hasAttribute("data-approva")) campi.programmato_per = daInput(o.value);
       const t = post.querySelector(".titolo"); if (t) campi.titolo = t.value;
       await salva(r, campi); avviso(campi.stato === "in_coda" ? `✅ ${NOMI[r.piattaforma]} approvato` : "Post scartato"); mostraTutto();
     } else if (b.dataset.tutti) {
@@ -205,10 +228,16 @@ document.addEventListener("click", async e => {
       try { await preparaCopertina(b.dataset.tutti); } catch (err) { avviso("Copertina col titolo non creata, uso il fotogramma: " + err.message, 5000); }
       for (const p of document.querySelectorAll(`.video[data-file="${CSS.escape(b.dataset.tutti)}"] .post`)) {
         const r = trova(p.dataset.id); const campi = {stato: "in_coda", testo: p.querySelector(".testo").value};
+        const o = p.querySelector(".orario"); if (o && o.value) campi.programmato_per = daInput(o.value);
         const t = p.querySelector(".titolo"); if (t) campi.titolo = t.value;
         await salva(r, campi);
       }
       avviso("✅ Tutti approvati: partiranno agli orari indicati"); mostraTutto();
+    } else if (b.dataset.sposta) {
+      const v = b.closest(".post").querySelector(".orario").value;
+      await salva(trova(b.dataset.sposta), {programmato_per: daInput(v)}); avviso("📅 Orario aggiornato"); mostraTutto();
+    } else if (b.dataset.ora) {
+      b.disabled = true; await pubblicaSubito(trova(b.dataset.ora), null);
     } else if (b.dataset.indietro) {
       await salva(trova(b.dataset.indietro), {stato: "da_approvare"}); avviso("Rimesso tra quelli da approvare"); mostraTutto();
     } else if (b.dataset.riprova) {
@@ -296,6 +325,19 @@ async function preparaCopertina(fid) {
   const {blob, ms} = await disegnaCopertina(fid);
   const id = await caricaSuDrive(fid, blob, "jpg");
   for (const x of righe.filter(y => y.file_id === fid)) await salva(x, {copertina: `file:${id}|${ms}`});
+}
+
+async function pubblicaSubito(r, post) {
+  const campi = {stato: "in_coda", programmato_per: isoLocale(new Date(Date.now() - 60000))};
+  if (post) {
+    campi.testo = post.querySelector(".testo").value;
+    const t = post.querySelector(".titolo"); if (t) campi.titolo = t.value;
+    if (r.piattaforma === "instagram") { try { await preparaCopertina(r.file_id); } catch {} }
+  }
+  await salva(r, campi);
+  let partito = false; try { partito = await avviaOra(); } catch {}
+  avviso(partito ? `⚡ ${NOMI[r.piattaforma]}: pubblicazione avviata, arriva tra 2-5 minuti` : `⚡ ${NOMI[r.piattaforma]}: uscirà al prossimo giro (entro un'ora). Per farlo partire subito aggiungi la chiave GitHub in ⚙️`, 6000);
+  mostraTutto();
 }
 
 // ---------- Copertine: scarica in alta qualità / carica la tua ----------
@@ -406,6 +448,12 @@ $("#invia").addEventListener("click", async () => {
 
 $("#accedi").addEventListener("click", () => accedi(!!localStorage.getItem("akira_accesso")));
 $("#aggiorna").addEventListener("click", aggiorna);
+$("#impostazioni").addEventListener("click", () => {
+  const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
+  const v = prompt("Chiave GitHub per la pubblicazione immediata " + attuale);
+  if (v === null) return;
+  if (v.trim()) { localStorage.setItem("akira_github", v.trim()); avviso("Chiave GitHub salvata su questo telefono"); }
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && token) aggiorna(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 preparaAccesso();

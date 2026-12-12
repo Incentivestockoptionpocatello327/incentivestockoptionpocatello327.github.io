@@ -54,3 +54,6 @@ nav b:empty{display:none}
 .cop.scelta,.propria.scelta{border-color:var(--verde)}
 .propria{display:flex;align-items:center;justify-content:center;text-align:center;background:#2a2a36;font-size:13px}
 .rifai{margin-top:10px}.rifai summary{color:#8fb3ff;cursor:pointer;font-size:14px;margin-bottom:8px}
+.btn.rosso{background:var(--rosso)}
+input[type=datetime-local]{background:#111118;color:var(--testo);border:1px solid var(--bordo);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;color-scheme:dark}
+.azioni .btn{font-size:14px}
