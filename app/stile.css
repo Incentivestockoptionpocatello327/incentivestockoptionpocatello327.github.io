@@ -46,3 +46,10 @@ nav b:empty{display:none}
 .riepilogo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
 .riepilogo div{background:var(--carta);border:1px solid var(--bordo);border-radius:12px;padding:12px;text-align:center}
 .riepilogo strong{display:block;font-size:24px}
+.copertine{background:#16161e}
+.scelte{display:flex;gap:8px;overflow-x:auto}
+.cop,.propria{position:relative;width:110px;aspect-ratio:9/16;border-radius:10px;border:3px solid transparent;flex:none;cursor:pointer;overflow:hidden}
+.cop img{width:100%;height:100%;object-fit:cover;display:block}
+.cop span{position:absolute;top:10%;left:4%;right:4%;text-align:center;font:900 13px/1.1 Impact,"Arial Black",sans-serif;text-transform:uppercase;color:#F5B755;-webkit-text-stroke:.6px #1d2a44;text-shadow:0 1px 3px #000}
+.cop.scelta,.propria.scelta{border-color:var(--verde)}
+.propria{display:flex;align-items:center;justify-content:center;text-align:center;background:#2a2a36;font-size:13px}

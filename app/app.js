@@ -3,7 +3,8 @@ const CLIENT_ID = "122990366362-7f0bebnmgf0aeehmva4vg59rh5atugji.apps.googleuser
 const SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets";
 const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
-const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato"];
+const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina"];
+const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
 const NOMI = {youtube:"YouTube", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
 
@@ -42,7 +43,7 @@ async function api(url, opz = {}) {
 
 // ---------- Foglio ----------
 async function caricaRighe() {
-  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:K`);
+  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:P`);
   righe = (d.values || []).map((v, i) => { const o = {_riga: i + 2}; COLONNE.forEach((c, j) => o[c] = v[j] || ""); return o; }).filter(r => r.id);
 }
 async function salva(r, campi) {
@@ -77,6 +78,7 @@ function mostraApprova() {
   el.innerHTML = perVideo(lista).map(([fid, v]) => `
     <div class="video" data-file="${esc(fid)}">
       <h3><span>🎬 ${esc(pulisciNome(v.nome))}</span><button class="btn verde" data-tutti="${esc(fid)}">Approva tutti</button></h3>
+      ${bloccoCopertina(fid, v.righe)}
       ${v.righe.map(r => `
         <div class="post" data-id="${esc(r.id)}">
           <div class="riga">${badge(r.piattaforma)}<span class="quando">${quando(r.programmato_per)}</span></div>
@@ -85,6 +87,23 @@ function mostraApprova() {
           <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button><button class="btn verde" data-approva>Approva</button></div>
         </div>`).join("")}
     </div>`).join("");
+}
+
+function proposte(r) {
+  return ["anteprima1", "anteprima2", "anteprima3"].map(k => r[k]).filter(Boolean).map(x => { const i = x.lastIndexOf("|"); return {img: x.slice(0, i), ms: x.slice(i + 1)}; });
+}
+function bloccoCopertina(fid, lista) {
+  const r = lista[0], p = proposte(r), scelta = r.copertina || "";
+  const propria = scelta.startsWith("file:");
+  const dove = lista.map(x => `${NOMI[x.piattaforma]}: ${AUTO_COPERTINA[x.piattaforma] || "da cambiare a mano (scaricala)"}`).join(" · ");
+  return `<div class="post copertine" data-file="${esc(fid)}">
+    <div class="riga"><b>Copertina</b><span class="quando">tocca per sceglierla</span></div>
+    <input type="text" class="titolo-cop" value="${esc(r.titolo_copertina)}" placeholder="Titolo sulla copertina" style="margin-bottom:8px">
+    <div class="scelte">${p.map(x => `<div class="cop ${!propria && (scelta === x.ms || scelta.endsWith("|" + x.ms)) ? "scelta" : ""}" data-ms="${esc(x.ms)}"><img src="${esc(x.img)}" alt=""><span>${esc(r.titolo_copertina)}</span></div>`).join("")}
+      ${propria && !scelta.includes("|") ? `<div class="propria scelta">📷<br>La tua immagine</div>` : ""}</div>
+    <div class="quando" style="margin-top:6px">${esc(dove)}</div>
+    <div class="azioni"><button class="btn grigio" data-scarica="${esc(fid)}">⬇️ Scarica</button><button class="btn grigio" data-propria="${esc(fid)}">📷 Usa una mia</button></div>
+  </div>`;
 }
 
 function mostraCoda() {
@@ -134,7 +153,17 @@ function avvia() {
 // ---------- Azioni ----------
 const trova = id => righe.find(r => r.id === id);
 document.addEventListener("click", async e => {
+  const im = e.target.closest(".scelte .cop");
+  if (im) {
+    const fid = im.closest(".copertine").dataset.file;
+    await salvaTitoloCop(fid);
+    try { for (const r of righe.filter(x => x.file_id === fid)) await salva(r, {copertina: im.dataset.ms}); avviso("Copertina scelta"); mostraTutto(); }
+    catch (err) { avviso("Errore: " + err.message, 6000); }
+    return;
+  }
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.scarica) { scaricaCopertina(b.dataset.scarica, b); return; }
+  if (b.dataset.propria) { scegliPropria(b.dataset.propria); return; }
   if (b.dataset.vai) {
     document.querySelectorAll("nav button").forEach(x => x.classList.toggle("attivo", x === b));
     document.querySelectorAll("[data-scheda]").forEach(s => s.hidden = s.dataset.scheda !== b.dataset.vai);
@@ -144,11 +173,15 @@ document.addEventListener("click", async e => {
   try {
     if (b.hasAttribute("data-approva") || b.hasAttribute("data-scarta")) {
       b.disabled = true; const r = trova(post.dataset.id);
+      if (b.hasAttribute("data-approva") && r.piattaforma === "instagram") {
+        try { await preparaCopertina(r.file_id); } catch (err) { avviso("Copertina col titolo non creata, uso il fotogramma: " + err.message, 5000); }
+      }
       const campi = {stato: b.hasAttribute("data-approva") ? "in_coda" : "scartato", testo: post.querySelector(".testo").value};
       const t = post.querySelector(".titolo"); if (t) campi.titolo = t.value;
       await salva(r, campi); avviso(campi.stato === "in_coda" ? `✅ ${NOMI[r.piattaforma]} approvato` : "Post scartato"); mostraTutto();
     } else if (b.dataset.tutti) {
       b.disabled = true;
+      try { await preparaCopertina(b.dataset.tutti); } catch (err) { avviso("Copertina col titolo non creata, uso il fotogramma: " + err.message, 5000); }
       for (const p of document.querySelectorAll(`.video[data-file="${CSS.escape(b.dataset.tutti)}"] .post`)) {
         const r = trova(p.dataset.id); const campi = {stato: "in_coda", testo: p.querySelector(".testo").value};
         const t = p.querySelector(".titolo"); if (t) campi.titolo = t.value;
@@ -163,6 +196,123 @@ document.addEventListener("click", async e => {
   } catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
 });
 
+document.addEventListener("input", e => {
+  if (e.target.classList.contains("titolo-cop")) e.target.closest(".copertine").querySelectorAll(".cop span").forEach(s => s.textContent = e.target.value);
+});
+async function salvaTitoloCop(fid) {
+  const inp = document.querySelector(`.copertine[data-file="${CSS.escape(fid)}"] .titolo-cop`);
+  if (!inp) return;
+  for (const r of righe.filter(x => x.file_id === fid)) if (r.titolo_copertina !== inp.value) await salva(r, {titolo_copertina: inp.value});
+}
+
+// Disegna la copertina finale (fotogramma in piena risoluzione + titolo) e restituisce un'immagine JPEG
+async function disegnaCopertina(fid) {
+  const r = righe.find(x => x.file_id === fid);
+  const ms = parseInt((r.copertina || "").split("|").pop()) || parseInt(proposte(r)[0]?.ms || "0");
+  if (!token || Date.now() > scadenza) { scaduto(); throw new Error("Sessione scaduta"); }
+  let sorgente;
+  try {
+    const v = document.createElement("video");
+    v.crossOrigin = "anonymous"; v.muted = true; v.preload = "auto"; v.playsInline = true;
+    v.src = `https://www.googleapis.com/drive/v3/files/${fid}?alt=media&access_token=${encodeURIComponent(token)}`;
+    await new Promise((ok, ko) => { v.onloadedmetadata = ok; v.onerror = () => ko(new Error("video non leggibile")); setTimeout(() => ko(new Error("tempo scaduto")), 30000); });
+    v.currentTime = ms / 1000;
+    await new Promise(ok => v.onseeked = ok);
+    sorgente = {el: v, w: v.videoWidth, h: v.videoHeight};
+  } catch {
+    const p = proposte(r).find(x => x.ms == ms) || proposte(r)[0];
+    if (!p) throw new Error("nessun fotogramma disponibile");
+    const img = new Image(); img.src = p.img; await img.decode();
+    sorgente = {el: img, w: img.naturalWidth, h: img.naturalHeight};
+  }
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  const sc = Math.max(W / sorgente.w, H / sorgente.h);
+  x.drawImage(sorgente.el, (W - sorgente.w * sc) / 2, (H - sorgente.h * sc) / 2, sorgente.w * sc, sorgente.h * sc);
+  const titolo = (r.titolo_copertina || "").toUpperCase().trim();
+  if (titolo) {
+    const g = x.createLinearGradient(0, 0, 0, H * 0.45); g.addColorStop(0, "rgba(0,0,0,.65)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, 0, W, H * 0.45);
+    let size = 120; x.textAlign = "center"; x.textBaseline = "top"; x.lineJoin = "round";
+    let righeT;
+    do {
+      x.font = `900 ${size}px Impact, "Arial Black", system-ui, sans-serif`;
+      righeT = []; let riga = "";
+      for (const p of titolo.split(/\s+/)) { const prova = riga ? riga + " " + p : p; if (x.measureText(prova).width > W * 0.88 && riga) { righeT.push(riga); riga = p; } else riga = prova; }
+      righeT.push(riga); size -= 8;
+    } while (righeT.length > 3 && size > 60);
+    size += 8; let y = H * 0.12;
+    for (const t of righeT) { x.lineWidth = size * 0.16; x.strokeStyle = "#1d2a44"; x.strokeText(t, W / 2, y); x.fillStyle = "#F5B755"; x.fillText(t, W / 2, y); y += size * 1.1; }
+  }
+  return {blob: await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.9)), ms};
+}
+
+async function caricaSuDrive(fid, blob, estensione) {
+  const dir = await cartella("Copertine");
+  const meta = {name: pulisciNome(righe.find(x => x.file_id === fid).nome_file) + " - copertina." + estensione, parents: [dir]};
+  const fd = new FormData();
+  fd.append("metadata", new Blob([JSON.stringify(meta)], {type: "application/json"}));
+  fd.append("file", blob);
+  const x = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true", {method: "POST", headers: {Authorization: "Bearer " + token}, body: fd});
+  if (!x.ok) throw new Error(await x.text());
+  return (await x.json()).id;
+}
+
+// Prima dell'approvazione: crea la copertina col titolo e la salva in Drive (Instagram la usa; TikTok usa il fotogramma)
+async function preparaCopertina(fid) {
+  const r = righe.find(x => x.file_id === fid);
+  if (!r || !proposte(r).length) return;
+  await salvaTitoloCop(fid);
+  if ((r.copertina || "").startsWith("file:") && !r.copertina.includes("|")) return; // immagine caricata da te
+  avviso("Preparo la copertina...", 20000);
+  const {blob, ms} = await disegnaCopertina(fid);
+  const id = await caricaSuDrive(fid, blob, "jpg");
+  for (const x of righe.filter(y => y.file_id === fid)) await salva(x, {copertina: `file:${id}|${ms}`});
+}
+
+// ---------- Copertine: scarica in alta qualità / carica la tua ----------
+async function scaricaCopertina(fid, b) {
+  const r = righe.find(x => x.file_id === fid), c = r.copertina || "";
+  const nome = pulisciNome(r.nome_file) + " - copertina.jpg";
+  b.disabled = true; const testo = b.textContent; b.textContent = "Preparo...";
+  try {
+    if (!token || Date.now() > scadenza) { scaduto(); return; }
+    let blob;
+    if (c.startsWith("file:")) {
+      const x = await fetch(`https://www.googleapis.com/drive/v3/files/${c.slice(5)}?alt=media`, {headers: {Authorization: "Bearer " + token}});
+      blob = await x.blob();
+    } else {
+      await salvaTitoloCop(fid);
+      blob = (await disegnaCopertina(fid)).blob;
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; a.click();
+    avviso("Copertina scaricata");
+  } catch (err) { avviso("Errore: " + err.message, 6000); }
+  b.disabled = false; b.textContent = testo;
+}
+
+async function cartella(nome) {
+  const q = encodeURIComponent(`'${CARTELLA}' in parents and name = '${nome}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const d = await api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+  if (d.files.length) return d.files[0].id;
+  const n = await api("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true", {method: "POST", body: JSON.stringify({name: nome, mimeType: "application/vnd.google-apps.folder", parents: [CARTELLA]})});
+  return n.id;
+}
+
+function scegliPropria(fid) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try {
+      avviso("Carico la tua copertina...", 10000);
+      const id = await caricaSuDrive(fid, f, f.type === "image/png" ? "png" : "jpg");
+      for (const r of righe.filter(y => y.file_id === fid)) await salva(r, {copertina: "file:" + id});
+      avviso("✅ Userò la tua copertina"); mostraTutto();
+    } catch (err) { avviso("Errore: " + err.message, 6000); }
+  };
+  inp.click();
+}
+
 // ---------- Pulizia: i video pubblicati ovunque vanno nel cestino di Drive ----------
 async function pulisci() {
   try {
@@ -173,6 +323,15 @@ async function pulisci() {
     const v = await api(`https://www.googleapis.com/drive/v3/files?q=${q2}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
     for (const f of v.files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}?supportsAllDrives=true`, {method: "PATCH", body: JSON.stringify({trashed: true})});
     if (v.files.length) avviso(`🧹 ${v.files.length} video già pubblicati spostati nel cestino di Drive`, 5000);
+    // copertine create più di 14 giorni fa
+    const q3 = encodeURIComponent(`'${CARTELLA}' in parents and name = 'Copertine' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const cc = await api(`https://www.googleapis.com/drive/v3/files?q=${q3}&fields=files(id)`);
+    if (cc.files.length) {
+      const limite = new Date(Date.now() - 14 * 864e5).toISOString();
+      const q4 = encodeURIComponent(`'${cc.files[0].id}' in parents and trashed = false and createdTime < '${limite}'`);
+      const vecchie = await api(`https://www.googleapis.com/drive/v3/files?q=${q4}&fields=files(id)`);
+      for (const f of vecchie.files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}`, {method: "PATCH", body: JSON.stringify({trashed: true})});
+    }
   } catch (e) { console.log("Pulizia non riuscita", e); }
 }
 
