@@ -111,6 +111,8 @@ function mostraCoda() {
   const el = $('[data-scheda="coda"]');
   if (!lista.length) { el.innerHTML = `<div class="vuoto">Nessun post in programma.</div>`; return; }
   let html = "", ultimo = "";
+  const conCop = perVideo(lista.filter(r => r.stato === "in_coda" && proposte(r).length));
+  if (conCop.length) html += `<div class="giorno">Copertine</div>` + conCop.map(([fid, v]) => `<div class="video"><h3><span>🎬 ${esc(pulisciNome(v.nome))}</span><button class="btn verde" data-salvacop="${esc(fid)}">Salva copertina</button></h3>${bloccoCopertina(fid, v.righe)}</div>`).join("");
   lista.forEach(r => {
     const g = giorno(r.programmato_per);
     if (g !== ultimo) { html += `<div class="giorno">${g}</div>`; ultimo = g; }
@@ -162,6 +164,12 @@ document.addEventListener("click", async e => {
     return;
   }
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.salvacop) {
+    b.disabled = true;
+    try { await preparaCopertina(b.dataset.salvacop); avviso("✅ Copertina salvata: Instagram userà questa"); mostraTutto(); }
+    catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
+    return;
+  }
   if (b.dataset.scarica) { scaricaCopertina(b.dataset.scarica, b); return; }
   if (b.dataset.propria) { scegliPropria(b.dataset.propria); return; }
   if (b.dataset.vai) {
