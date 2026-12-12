@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Akira Pubblica</title>
+<meta name="theme-color" content="#14141a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Akira Pubblica">
+<link rel="stylesheet" href="stile.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header>
+  <img src="icona-192.png" alt="" class="logo">
+  <div><h1>Akira Pubblica</h1><small id="stato-conn">Non collegato</small></div>
+  <button id="aggiorna" class="icona-btn" title="Aggiorna" hidden>⟳</button>
+</header>
+
+<section id="accesso" class="schermo">
+  <img src="icona-512.png" alt="" class="logo-grande">
+  <h2>Benvenuto Oreste</h2>
+  <p>Accedi con l'account Google del canale per gestire i tuoi post.</p>
+  <button id="accedi" class="btn principale">Accedi con Google</button>
+  <p class="nota" id="nota-accesso"></p>
+</section>
+
+<main id="app" hidden>
+  <section data-scheda="approva" class="schermo"></section>
+  <section data-scheda="coda" class="schermo" hidden></section>
+  <section data-scheda="esito" class="schermo" hidden></section>
+  <section data-scheda="carica" class="schermo" hidden>
+    <h2>Carica un nuovo video</h2>
+    <p class="nota">Verticale, meno di 3 minuti. Dopo il caricamento, entro un'ora troverai i testi pronti da approvare.</p>
+    <label class="campo">Video
+      <input type="file" id="file" accept="video/*">
+    </label>
+    <label class="campo">Nome (di cosa parla)
+      <input type="text" id="nome" placeholder="es. Bandai Metal Build Shin Getter unboxing">
+    </label>
+    <label class="campo">Dettagli per i testi (facoltativo)
+      <textarea id="dettagli" rows="3" placeholder="es. prezzo, dove l'hai preso, cosa ti piace"></textarea>
+    </label>
+    <button id="invia" class="btn principale">Carica</button>
+    <div id="avanzamento" hidden><div class="barra"><div></div></div><p></p></div>
+  </section>
+</main>
+
+<nav id="menu" hidden>
+  <button data-vai="approva" class="attivo"><span>✅</span>Approva<b id="n-approva"></b></button>
+  <button data-vai="coda"><span>📅</span>In coda</button>
+  <button data-vai="esito"><span>📊</span>Esito</button>
+  <button data-vai="carica"><span>⬆️</span>Carica</button>
+</nav>
+<div id="avviso" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

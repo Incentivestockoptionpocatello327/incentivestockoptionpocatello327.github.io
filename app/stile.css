@@ -1,0 +1,48 @@
+[hidden]{display:none!important}
+:root{--sfondo:#0f0f14;--carta:#1b1b24;--bordo:#2a2a36;--testo:#f2f2f5;--tenue:#9a9aab;--rosso:#e63946;--blu:#3d7cff;--verde:#2ecc71;--giallo:#f4b400}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--sfondo);color:var(--testo);padding-bottom:84px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:#14141a;border-bottom:1px solid var(--bordo)}
+header h1{font-size:18px;margin:0}header small{color:var(--tenue)}
+.logo{width:42px;height:42px;border-radius:10px;background:#fff}
+.icona-btn{margin-left:auto;background:none;border:1px solid var(--bordo);color:var(--testo);border-radius:50%;width:40px;height:40px;font-size:20px}
+.schermo{padding:16px;max-width:720px;margin:0 auto}
+#accesso{text-align:center;padding-top:40px}
+.logo-grande{width:160px;height:160px;border-radius:28px;background:#fff;box-shadow:0 8px 30px #0008}
+h2{font-size:20px;margin:16px 0 8px}
+.nota{color:var(--tenue);font-size:14px}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:600;cursor:pointer;color:#fff;background:#333}
+.btn.principale{background:var(--rosso);width:100%;max-width:360px}
+.btn.verde{background:var(--verde);color:#062}
+.btn.grigio{background:#33333f}
+.btn:disabled{opacity:.5}
+.video{background:var(--carta);border:1px solid var(--bordo);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.video>h3{margin:0;padding:14px 16px;font-size:16px;border-bottom:1px solid var(--bordo);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.post{padding:14px 16px;border-bottom:1px solid var(--bordo)}
+.post:last-child{border-bottom:0}
+.riga{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;color:#fff}
+.youtube{background:#ff0000}.instagram{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)}.facebook{background:#1877f2}.threads{background:#000;border:1px solid #555}.tiktok{background:#111;border:1px solid #25f4ee}
+.quando{color:var(--tenue);font-size:13px}
+.stato{margin-left:auto;font-size:12px;padding:3px 8px;border-radius:6px;background:#2a2a36}
+.stato.pubblicato{background:#174d2c;color:#7ff0a8}.stato.errore{background:#5a1a1f;color:#ffb3b8}.stato.in_coda{background:#1d2f57;color:#a9c4ff}.stato.da_approvare{background:#4d3b0b;color:#ffd77a}
+input[type=text],textarea{width:100%;background:#111118;color:var(--testo);border:1px solid var(--bordo);border-radius:10px;padding:10px;font:inherit;font-size:15px}
+textarea{resize:vertical}
+.campo{display:block;margin:14px 0;font-weight:600;font-size:14px}
+.campo input,.campo textarea{margin-top:6px;font-weight:400}
+input[type=file]{margin-top:8px;color:var(--tenue)}
+.azioni{display:flex;gap:8px;margin-top:10px}.azioni .btn{flex:1;padding:10px;font-size:15px}
+.errore-testo{color:#ffb3b8;font-size:13px;margin-top:6px;word-break:break-word}
+a{color:#8fb3ff}
+.vuoto{text-align:center;color:var(--tenue);padding:40px 16px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#14141a;border-top:1px solid var(--bordo);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--tenue);padding:8px 0 10px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button span{font-size:20px}nav button.attivo{color:var(--testo)}
+nav b{position:absolute;top:4px;right:calc(50% - 22px);background:var(--rosso);color:#fff;font-size:11px;border-radius:99px;padding:1px 6px}
+nav b:empty{display:none}
+.giorno{color:var(--tenue);font-size:13px;font-weight:700;text-transform:uppercase;margin:18px 4px 8px}
+.barra{height:10px;background:#2a2a36;border-radius:99px;overflow:hidden;margin-top:16px}.barra div{height:100%;width:0;background:var(--rosso);transition:width .3s}
+#avviso{position:fixed;left:16px;right:16px;bottom:96px;background:#2a2a36;border:1px solid #444;padding:12px 16px;border-radius:12px;z-index:9;text-align:center}
+.riepilogo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.riepilogo div{background:var(--carta);border:1px solid var(--bordo);border-radius:12px;padding:12px;text-align:center}
+.riepilogo strong{display:block;font-size:24px}
