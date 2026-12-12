@@ -10,6 +10,8 @@
 <link rel="apple-touch-icon" href="icona-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Akira Pubblica">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="stile.css">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -41,8 +43,8 @@
     <label class="campo">Nome (di cosa parla)
       <input type="text" id="nome" placeholder="es. Bandai Metal Build Shin Getter unboxing">
     </label>
-    <label class="campo">Dettagli per i testi (facoltativo)
-      <textarea id="dettagli" rows="3" placeholder="es. prezzo, dove l'hai preso, cosa ti piace"></textarea>
+    <label class="campo">📝 Note per l'AI (facoltativo)
+      <textarea id="dettagli" rows="6" placeholder="Tutto quello che vuoi che l'AI sappia o usi nei testi e nella copertina. Es.: prezzo 450€, preso da Amazon Giappone, uscita 2024, voglio un tono ironico, nel titolo metti 'UNBOXING', non citare il negozio..."></textarea>
     </label>
     <button id="invia" class="btn principale">Carica</button>
     <div id="avanzamento" hidden><div class="barra"><div></div></div><p></p></div>

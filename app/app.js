@@ -239,18 +239,25 @@ async function disegnaCopertina(fid) {
   x.drawImage(sorgente.el, (W - sorgente.w * sc) / 2, (H - sorgente.h * sc) / 2, sorgente.w * sc, sorgente.h * sc);
   const titolo = (r.titolo_copertina || "").toUpperCase().trim();
   if (titolo) {
-    const g = x.createLinearGradient(0, 0, 0, H * 0.45); g.addColorStop(0, "rgba(0,0,0,.65)"); g.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = g; x.fillRect(0, 0, W, H * 0.45);
-    let size = 120; x.textAlign = "center"; x.textBaseline = "top"; x.lineJoin = "round";
+    try { await document.fonts.load('100px "Anton"'); } catch {}
+    const FONT = '"Anton", Impact, "Arial Black", sans-serif';
+    let size = 150; x.textAlign = "center"; x.textBaseline = "top"; x.lineJoin = "round";
     let righeT;
     do {
-      x.font = `900 ${size}px Impact, "Arial Black", system-ui, sans-serif`;
+      x.font = `${size}px ${FONT}`;
       righeT = []; let riga = "";
-      for (const p of titolo.split(/\s+/)) { const prova = riga ? riga + " " + p : p; if (x.measureText(prova).width > W * 0.88 && riga) { righeT.push(riga); riga = p; } else riga = prova; }
+      for (const p of titolo.split(/\s+/)) { const prova = riga ? riga + " " + p : p; if (x.measureText(prova).width > W * 0.86 && riga) { righeT.push(riga); riga = p; } else riga = prova; }
       righeT.push(riga); size -= 8;
-    } while (righeT.length > 3 && size > 60);
-    size += 8; let y = H * 0.12;
-    for (const t of righeT) { x.lineWidth = size * 0.16; x.strokeStyle = "#1d2a44"; x.strokeText(t, W / 2, y); x.fillStyle = "#F5B755"; x.fillText(t, W / 2, y); y += size * 1.1; }
+    } while ((righeT.length > 3 || righeT.some(t => x.measureText(t).width > W * 0.92)) && size > 70);
+    size += 8; x.font = `${size}px ${FONT}`;
+    let y = H * 0.1;
+    for (const t of righeT) {
+      // contorno nero spesso + ombra, testo bianco: leggibile su qualsiasi sfondo
+      x.shadowColor = "rgba(0,0,0,.8)"; x.shadowBlur = 24; x.shadowOffsetY = 8;
+      x.lineWidth = size * 0.22; x.strokeStyle = "#000"; x.strokeText(t, W / 2, y);
+      x.shadowColor = "transparent"; x.fillStyle = "#fff"; x.fillText(t, W / 2, y);
+      y += size * 1.12;
+    }
   }
   return {blob: await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.9)), ms};
 }
